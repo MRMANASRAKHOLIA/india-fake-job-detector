@@ -1,17 +1,30 @@
-# ================================
-# AI Scam Detector (ALL-IN-ONE)
-# ================================
+"""India-focused fake job & scam message detector.
 
-from fastapi import FastAPI
+A compact FastAPI demo that classifies job messages as Low / Medium / High
+scam risk using a TF-IDF + Logistic Regression pipeline trained on a small
+bundled sample dataset, and serves a single-page UI at "/".
+
+Run:
+    uvicorn app:app --reload
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Dict, List
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
-import re
-import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-app = FastAPI()
+app = FastAPI(
+    title="Fake Job Scam Detector",
+    description="India-focused, explainable scam-risk scoring for job messages.",
+)
 
 # ================================
 # SAMPLE DATA (TRAINING)
@@ -27,10 +40,11 @@ data = [
 
 df = pd.DataFrame(data, columns=["text", "label"])
 
-def clean(text):
+def clean(text: str) -> str:
+    """Lowercase the text and strip URLs before featurization."""
     text = text.lower()
     text = re.sub(r"http\S+", "", text)
-    return text
+    return text.strip()
 
 df["text"] = df["text"].apply(clean)
 
@@ -50,23 +64,27 @@ model.fit(df["text"], df["label"])
 class Input(BaseModel):
     message: str
 
-def risk_label(p):
-    if p > 0.75:
+def risk_label(probability: float) -> str:
+    """Map a scam probability to a human-readable risk band."""
+    if probability > 0.75:
         return "High"
-    elif p > 0.4:
+    if probability > 0.4:
         return "Medium"
-    else:
-        return "Low"
+    return "Low"
 
 # ================================
 # API
 # ================================
 @app.post("/predict")
-def predict(data: Input):
-    text = clean(data.message)
+def predict(payload: Input) -> Dict[str, object]:
+    """Score a job message and return risk level, probability and reasons."""
+    if not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Message must not be empty.")
+
+    text = clean(payload.message)
     prob = model.predict_proba([text])[0][1]
 
-    reasons = []
+    reasons: List[str] = []
     if "upi" in text or "fee" in text:
         reasons.append("Mentions payment or UPI")
     if "urgent" in text:
@@ -76,8 +94,8 @@ def predict(data: Input):
 
     return {
         "risk_level": risk_label(prob),
-        "scam_probability": round(prob, 2),
-        "reasons": reasons
+        "scam_probability": round(float(prob), 2),
+        "reasons": reasons,
     }
 
 # ================================
@@ -145,26 +163,42 @@ def home():
         <script>
             async function checkScam() {
                 const message = document.getElementById("message").value;
+                const resultEl = document.getElementById("result");
 
-                const res = await fetch("/predict", {
-                    method: "POST",
-                    headers: {"Content-Type": "application/json"},
-                    body: JSON.stringify({ message })
-                });
+                if (!message.trim()) {
+                    resultEl.innerHTML = "<p>Please paste a job message first.</p>";
+                    return;
+                }
 
-                const data = await res.json();
+                try {
+                    const res = await fetch("/predict", {
+                        method: "POST",
+                        headers: {"Content-Type": "application/json"},
+                        body: JSON.stringify({ message })
+                    });
 
-                document.getElementById("result").innerHTML = `
-                    <h2>Result</h2>
-                    <p class="${data.risk_level.toLowerCase()}">
-                        Risk: ${data.risk_level}
-                    </p>
-                    <p>Probability: ${data.scam_probability}</p>
-                    <h3>Reasons:</h3>
-                    <ul>
-                        ${data.reasons.map(r => `<li>${r}</li>`).join("")}
-                    </ul>
-                `;
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        resultEl.innerHTML = `<p>Error: ${err.detail || res.status}</p>`;
+                        return;
+                    }
+
+                    const data = await res.json();
+
+                    resultEl.innerHTML = `
+                        <h2>Result</h2>
+                        <p class="${data.risk_level.toLowerCase()}">
+                            Risk: ${data.risk_level}
+                        </p>
+                        <p>Probability: ${data.scam_probability}</p>
+                        <h3>Reasons:</h3>
+                        <ul>
+                            ${data.reasons.map(r => `<li>${r}</li>`).join("")}
+                        </ul>
+                    `;
+                } catch (e) {
+                    resultEl.innerHTML = "<p>Could not reach the server. Is uvicorn running?</p>";
+                }
             }
         </script>
     </body>
@@ -174,5 +208,7 @@ def home():
 # ================================
 # RUN
 # ================================
-# command:
-# uvicorn app:app --reload
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)
