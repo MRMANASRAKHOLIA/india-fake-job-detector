@@ -7,6 +7,10 @@
 <div align="center">
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MRMANASRAKHOLIA/india-fake-job-detector)
+[![GitHub Stars](https://img.shields.io/github/stars/MRMANASRAKHOLIA/india-fake-job-detector?style=flat&color=a78bfa)](https://github.com/MRMANASRAKHOLIA/india-fake-job-detector/stargazers)
+[![Last Commit](https://img.shields.io/github/last-commit/MRMANASRAKHOLIA/india-fake-job-detector?color=38bdf8)](https://github.com/MRMANASRAKHOLIA/india-fake-job-detector/commits/main)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 
 </div>
 
@@ -29,3 +33,13 @@ Identifies fraudulent job listings and surfaces human-readable NLP risk signals 
   pip install -r requirements.txt
   uvicorn app:app --reload
   ```
+
+---
+
+## Star History
+
+<div align="center">
+  <a href="https://star-history.com/#MRMANASRAKHOLIA/india-fake-job-detector&Date">
+    <img src="https://api.star-history.com/svg?repos=MRMANASRAKHOLIA/india-fake-job-detector&type=Date" alt="Star History Chart" width="100%" />
+  </a>
+</div>
